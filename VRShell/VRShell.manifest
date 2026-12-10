@@ -1,0 +1,10 @@
+{
+  "autodeskProduct": "Fusion360",
+  "type": "script",
+  "author": "Will Kirby",
+  "description": {
+    "": "Builds the parametric VR headset shell v2 (frame, back cover, curved visor, face rim, lens rings) and exports STLs."
+  },
+  "supportedOS": "windows|mac",
+  "editEnabled": true
+}
