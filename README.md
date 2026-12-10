@@ -80,9 +80,13 @@ Every part fits a 256 × 256 × 260 mm print volume in one piece. This is how I 
 
 - **Orientation:** plate flat on the bed, screw posts pointing up.
 
-### Face rim and lens rings (black PLA)
+### Face rim (black PLA)
 
-Settings not written up yet.
+- Came out with some stringing, so drying the filament well or tuning retraction is worth it.
+
+### Lens rings (black PLA)
+
+- Came out fine and fit at `ringFit` 0.1 mm.
 
 ### Fit notes
 
