@@ -690,4 +690,4 @@ def run(context):
             msg += '\n\nNotes (the model is still usable):\n- ' + '\n- '.join(warnings[:15])
         ui.messageBox(msg, 'VR shell')
     except Exception:
-        ui.messageBox('VR shell script failed - send this to Claude:\n\n' + traceback.format_exc())
+        ui.messageBox('VRShell failed: ' + traceback.format_exc(), 'VR shell')

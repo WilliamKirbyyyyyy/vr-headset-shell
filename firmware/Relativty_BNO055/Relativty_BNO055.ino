@@ -6,7 +6,7 @@
 //
 // Board: Arduino Pro Micro / Leonardo (ATmega32U4)
 // IMU:   GY-BNO055 over I2C  (VIN->VCC, GND->GND, SCL->3, SDA->2)
-// Addr:  0x28 (ADD pin floating)
+// Addr:  0x29 (set by IMU_ADDRESS below)
 // ============================================================
 
 #include <Wire.h>
@@ -14,7 +14,7 @@
 #include <Adafruit_BNO055.h>
 #include "HID.h"
 
-#define IMU_ADDRESS 0x29    // ADD floating = 0x28 (use 0x29 if ADD tied high)
+#define IMU_ADDRESS 0x29    // 0x29 on this board (0x28 if the ADD pin is floating)
 #define SerialDebug true        // true = print quaternion so you can confirm it's alive
 
 Adafruit_BNO055 bno = Adafruit_BNO055(55, IMU_ADDRESS, &Wire);
@@ -48,7 +48,7 @@ void setup() {
   Wire.begin();
 
   if (!bno.begin()) {
-    // If this fires: wrong address (try 0x29), wiring, or a solder bridge
+    // If this fires: wrong address (try 0x28), wiring, or a solder bridge
     while (!Serial) { ; }
     Serial.println(F("e: BNO055 not found - check wiring / address (0x28 vs 0x29)"));
     while (true) { ; }
