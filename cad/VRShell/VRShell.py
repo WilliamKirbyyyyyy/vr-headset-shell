@@ -15,7 +15,7 @@
 # Every main size is a user parameter (Modify > Change Parameters). Frame, back cover, rim and
 # ring dimensions are linked to the parameters. The visor shape, electronics mounts, nose
 # cut-out and face curve use the values at build time: re-run in a new design to change those.
-# STLs are exported to the folder above this script.
+# STLs are exported to the repo's stl/ folder (two levels above this script).
 
 import adsk.core, adsk.fusion, traceback, os
 
@@ -267,11 +267,12 @@ def nose_cut(comp, z_mm, depth, half_bottom, part):
     extrude(comp, sk, depth, CUT, part=part)
 
 
-def port_notches(sk):
+def port_notches(sk, extra='0 mm'):
+    """extra: how much further down from the top edge to cut (back cover needs 10 mm for the plugs)."""
     for c, w in (('hdmiCenter', 'HDMIwidth'), ('USBcenter', 'USBwidth')):
         cx = '(screenlen/2 - %s)' % c   # mirrored: ports measured from the screen's back
         rect(sk, '%s - %s/2 - 0.5 mm' % (cx, w), '%s + %s/2 + 0.5 mm' % (cx, w),
-             'H_in/2 - 0.5 mm', 'Ho/2 + 1 mm')
+             'H_in/2 - 0.5 mm - %s' % extra, 'Ho/2 + 1 mm')
 
 
 # ---------------------------------------------------------------------------
@@ -340,13 +341,14 @@ def build_back_cover(c):
     rect(sk, '-(W_in/2 - 0.1 mm)', 'W_in/2 - 0.1 mm', '-(H_in/2 - 0.1 mm)', 'H_in/2 - 0.1 mm')  # firm push fit
     extrude(c, sk, 'backLip - 0.2 mm', JOIN, part=B)
     sk = sketch(c, plane(c, '-backDepth - wall'), 'Cover notches')
-    port_notches(sk)
+    port_notches(sk, '10 mm')   # plugs sit 10 mm further in than the board edge
     extrude(c, sk, 'wall + backLip', CUT, part=B)
 
     zb = -(g('backDepth') + g('wall'))          # front face of the cover plate
     # --- IMU shelf ---
     bl, bw, bt, ic = g('IMUlen'), g('IMUwidth'), g('imuBoardT'), g('imuClr')
-    sx0, sx1 = -bl / 2 - 3.5, bl / 2 + 4        # shelf block, left to right
+    IMU_X = 15.0                                # shifted right to clear the deeper HDMI notch
+    sx0, sx1 = IMU_X - bl / 2 - 3.5, IMU_X + bl / 2 + 4        # shelf block, left to right
     board_back = zb - 0.3
     board_front = board_back - (bw + 2 * ic)
     shelf_front = board_front - 4.5             # wall in front of the board edge
@@ -357,11 +359,11 @@ def build_back_cover(c):
     extrude(c, sk, f(zb - shelf_front + 0.1), JOIN, part=B)
     # Slot for the board, open at the +X end so it slides in.
     sk = sketch(c, plane(c, f(board_front)), 'IMU slot')
-    rect(sk, f(-bl / 2 - ic), f(sx1 + 1), f(y_board), f(y_board + bt + 2 * ic))
+    rect(sk, f(IMU_X - bl / 2 - ic), f(sx1 + 1), f(y_board), f(y_board + bt + 2 * ic))
     extrude(c, sk, f(board_back - board_front), CUT, part=B)
     # Open underneath for the components, header pins and plug; a 1.4 mm ledge holds the back edge.
     sk = sketch(c, plane(c, f(shelf_front - 1)), 'IMU underside')
-    rect(sk, f(-bl / 2 + 1), f(sx1 + 1), f(y_board - 6), f(y_board + 0.05))
+    rect(sk, f(IMU_X - bl / 2 + 1), f(sx1 + 1), f(y_board - 6), f(y_board + 0.05))
     extrude(c, sk, f(board_back - 1.4 - (shelf_front - 1)), CUT, part=B)
 
     # --- Pro Micro cradle: open at the front and at the -X end for the USB plug ---
@@ -380,10 +382,22 @@ def build_back_cover(c):
     for sx in (-SCREW_X, SCREW_X):
         circle(sk, f(sx), f(SCREW_Y), '9 mm')
     extrude(c, sk, f(zb - z_tip + 0.1), JOIN, part=B)
+    # --- ON/OFF plunger guide: tube from the cover to just short of the visor ---
+    zt = visor_front_z(BTN_X) + 0.3
+    sk = sketch(c, plane(c, f(zt)), 'Button tube')
+    circle(sk, f(BTN_X), f(BTN_Y), '10 mm')
+    extrude(c, sk, f(zb - zt + 0.1), JOIN, part=B)
+    sk = sketch(c, plane(c, f(zt - 1)), 'Button tube bore')     # 7 mm bore: the plunger flange slides in it
+    circle(sk, f(BTN_X), f(BTN_Y), '7.4 mm')
+    extrude(c, sk, f(zb - zt + 1), CUT, part=B)
+    sk = sketch(c, plane(c, f(zb - 1)), 'Button shaft hole')    # 5.2 mm (prints ~4.6) through plate and plug
+    circle(sk, f(BTN_X), f(BTN_Y), '5.2 mm')
+    extrude(c, sk, f(g('wall') + g('backLip') + 2), CUT, part=B)
+
     # 3.2 mm pilot holes (drilled 3.2 was snug), 10 mm deep, for M3 screws cut straight into the PLA
     sk = sketch(c, plane(c, f(z_tip - 1)), 'Screw pilots')
     for sx in (-SCREW_X, SCREW_X):
-        circle(sk, f(sx), f(SCREW_Y), '3.2 mm')   # drilled 3.2 mm was a snug fit
+        circle(sk, f(sx), f(SCREW_Y), '3.6 mm')   # prints about 3.2 mm (drilled 3.2 was snug)
     extrude(c, sk, '11 mm', CUT, part=B)
 
 
@@ -391,6 +405,10 @@ def build_back_cover(c):
 # --- Screw points: 2 x M3 x 8 mm through the visor front into posts on the back cover ---
 SCREW_X = 15.0        # mm either side of centre (visor front is nearly flat here)
 SCREW_Y = 7.0         # mm above centre: clear of the IMU shelf (top) and Pro Micro (bottom)
+# Screen ON/OFF button: measured 57 mm past the HDMI centre (26 mm from that end of the
+# board) and 50 mm in from the socket edge. A printed plunger reaches it through the visor.
+BTN_X = 140.0 / 2 - 26.0 + 1.0  # same mirrored convention as the ports; tuned with two test prints
+BTN_Y = 75.0 / 2 - 50.0 + 3.5   # board top (socket edge) minus 50 mm; +3.5 after first test print
 SIDE_SCREW_Z = 12.0   # side screws (visor to frame pads): centre height 0, 12 mm towards the face
 
 
@@ -514,6 +532,12 @@ def build_visor(c):
     ln.addByTwoPoints(apex, t1); ln.addByTwoPoints(t1, t2); ln.addByTwoPoints(t2, apex)
     extrude(c, sk, f(2 * hw + 10), CUT, symmetric=True, part=B)
 
+    # Hole for the ON/OFF plunger (vertical when printed rim down, so it prints round).
+    zo = visor_front_z(BTN_X, inner=False)
+    sk = sketch(c, plane(c, f(zo - 3)), 'Button hole')
+    circle(sk, f(BTN_X), f(BTN_Y), '5.2 mm')
+    extrude(c, sk, '12 mm', CUT, part=B)
+
     # Strap loops: a bar standing off each side, the strap wraps round it.
     st, sw = g('strapT'), g('strapW')
     sk = sketch(c, plane(c, '20 mm'), 'Strap loop blocks')
@@ -566,6 +590,53 @@ def build_rings(c):
     extrude(c, sk, 'lensCB - lensEdge', CUT, part=names)
 
 
+def build_plunger(c):
+    """ON/OFF plunger: 4 mm shaft, 6 mm flange trapped inside the back cover tube (it can't
+    pass the 5.2 mm holes either way). Rests 1.5 mm off the screen-facing face of the cover
+    plug, sticks 6 mm out of the visor. Drop it into the tube before fitting the visor."""
+    B = 'Plunger'
+    z_tip = -(g('backDepth') - g('backLip') + 0.2)           # level with the plug's screen-side face
+    z_vi = visor_front_z(BTN_X)                               # visor inside face
+    z_top = visor_front_z(BTN_X, inner=False) - 14.0          # 14 mm proud of the visor
+    sk = sketch(c, plane(c, f(z_top)), 'Plunger shaft')
+    circle(sk, f(BTN_X), f(BTN_Y), '4 mm')
+    extrude(c, sk, f(z_tip - z_top), NEW, names=[B])
+    sk = sketch(c, plane(c, f(z_vi + 0.2)), 'Plunger flange')
+    circle(sk, f(BTN_X), f(BTN_Y), '6 mm')
+    extrude(c, sk, '2 mm', JOIN, part=B)
+
+
+def build_cover_test(c):
+    """Thin test piece: same outline, plug and holes as the back cover, no posts/shelf/tube.
+    Push it into the frame and look through the button hole to check it lines up."""
+    B = 'Back_cover_test'
+    zb = -g('backDepth')
+    sk = sketch(c, plane(c, f(zb - 1.0)), 'Test plate')
+    rect(sk, '-Wo/2', 'Wo/2', '-Ho/2', 'Ho/2')
+    extrude(c, sk, '1 mm', NEW, names=[B])
+    sk = sketch(c, plane(c, f(zb)), 'Test plug rim')
+    rect(sk, '-(W_in/2 - 0.1 mm)', 'W_in/2 - 0.1 mm', '-(H_in/2 - 0.1 mm)', 'H_in/2 - 0.1 mm')
+    rect(sk, '-(W_in/2 - 1.7 mm)', 'W_in/2 - 1.7 mm', '-(H_in/2 - 1.7 mm)', 'H_in/2 - 1.7 mm')
+    prof = adsk.core.ObjectCollection.create()
+    big = max((sk.profiles.item(i) for i in range(sk.profiles.count)),
+              key=lambda pr: pr.areaProperties().area)
+    small = min((sk.profiles.item(i) for i in range(sk.profiles.count)),
+                key=lambda pr: pr.areaProperties().area)
+    ext = c.features.extrudeFeatures
+    inp = ext.createInput(small if sk.profiles.count > 1 else big, JOIN)
+    inp.setDistanceExtent(False, VI('backLip - 0.2 mm'))
+    inp.participantBodies = [c.bRepBodies.itemByName(B)]
+    ext.add(inp)
+    sk = sketch(c, plane(c, f(zb - 2)), 'Test notches')
+    port_notches(sk, '10 mm')
+    extrude(c, sk, 'backLip + 3 mm', CUT, part=B)
+    sk = sketch(c, plane(c, f(zb - 2)), 'Test holes')
+    circle(sk, f(BTN_X), f(BTN_Y), '5.2 mm')
+    for sx in (-SCREW_X, SCREW_X):
+        circle(sk, f(sx), f(SCREW_Y), '3.6 mm')
+    extrude(c, sk, 'backLip + 3 mm', CUT, part=B)
+
+
 def export_stls(comp, folder):
     em = design.exportManager
     for i in range(comp.bRepBodies.count):
@@ -604,10 +675,14 @@ def run(context):
         build_visor(root)
         build_face_rim(root)
         build_rings(root)
+        build_plunger(root)
+        build_cover_test(root)
         for pl in planes:
             pl.isLightBulbOn = False
 
-        folder = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        # cad/VRShell/VRShell.py -> <repo>/stl
+        folder = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), 'stl')
+        os.makedirs(folder, exist_ok=True)
         export_stls(root, folder)
 
         msg = 'VR shell built: %d bodies.\nSTLs saved to:\n%s' % (root.bRepBodies.count, folder)
