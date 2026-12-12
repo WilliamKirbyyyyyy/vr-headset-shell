@@ -1,2 +1,27 @@
+# Python / editor
 __pycache__/
 .vscode/
+
+# Fusion 360 backups and temp files
+*.f3d.bak
+*.bak
+*.bak_*
+*~
+~$*
+
+# Arduino build output
+build/
+*.hex
+*.elf
+*.eep
+*.bin
+*.map
+
+# Launch script output
+scripts/*.log
+scripts/last-render-check.png
+
+# OS junk
+Thumbs.db
+desktop.ini
+.DS_Store
